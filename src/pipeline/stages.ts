@@ -348,6 +348,10 @@ export async function produceStage(
       ];
       // Segment index = beat index + 1 (segment 0 is the hook).
       const broll = new Map([...brollByBeat].map(([k, file]) => [k + 1, file]));
+      // A clip dropped in as creatives/<id>/hook.mp4 (e.g. an AI presenter made from
+      // this hook's voice clip) replaces the hook visual. Treated as AI video for labels.
+      const hookOverride = path.join(dir, "hook.mp4");
+      if (existsSync(hookOverride)) broll.set(0, rel(hookOverride));
       const spec = buildRenderSpec({
         script,
         hookIndex: h,

@@ -314,12 +314,14 @@ export function templateScript(ctx: ScriptContext, concept: Concept, angle: Angl
   if (offer) cite(cta.spoken, facts.find((f) => f.kind === "merchandising" && f.text.includes(offer))?.text);
 
   const category = vars.category ?? "";
-  const headline = (vars.benefit ? `${name}: ${vars.benefit}` : name).slice(0, 40).replace(/\s+\S*$/, (m) => (m.length < 8 ? "" : m));
+  // Ad headlines show about 40 characters: use the first benefit that fits whole, else the name.
+  const headline =
+    [vars.benefit, vars.benefit2, vars.benefit3].filter(Boolean).map((b) => `${name}: ${b}`).find((h) => h.length <= 40) ?? name.slice(0, 40);
   return {
     hooks,
     body,
     cta,
-    headline: headline.length > 40 ? headline.slice(0, 40) : headline,
+    headline,
     primaryText: [vars.benefit, vars.benefit2].filter(Boolean).map((b) => sentence(b!)).join(" ") || `Meet the ${name}.`,
     hashtags: [category.replace(/\s+/g, ""), (product.brand ?? "").toLowerCase().replace(/\W+/g, ""), shortProductName(product.name).toLowerCase().replace(/\W+/g, "")]
       .filter((h) => h.length > 1)

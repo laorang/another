@@ -2,6 +2,27 @@
 
 Goal: a pipeline that takes a product (URL or catalog row) and produces, checks, publishes and learns from 9:16 videos for Meta ads, Instagram Reels, YouTube Shorts and TikTok.
 
+## Build status (November 2026)
+
+All nine steps are built; see [README.md](README.md) to run them. Decisions taken for step 0, since they were delegated:
+
+- **Scope:** one store's own products first (not multi-tenant).
+- **Channels:** paid Meta and TikTok ads are the main loop (`--goal ads`); organic shop-tagged posts (`--goal organic`) and over-one-minute payout videos (`--goal rewards`) are secondary, per [docs/RESEARCH.md](docs/RESEARCH.md).
+- **Stack:** TypeScript on Node 22, JSON files under `data/` instead of Postgres (inspectable, no infrastructure; swap in a database when several people use it), FFmpeg as the default renderer with Remotion as an alternative, Claude Opus 5.5 for strategy, scripts and visual QA, ElevenLabs or offline flite for voice, fal for AI b-roll.
+- **Safety defaults:** synthetic voices never speak first-person claims; ads are created paused; nothing publishes without QA and human approval; AI b-roll is off for Beauty/Personal Care/Health products on TikTok.
+
+| Step | Status | Where |
+|---|---|---|
+| 1 Ingest | Built | `src/ingest/` |
+| 2 Strategy | Built: Claude angles (vision on product photos), diverse concept matrix, goals, learning weights | `src/strategy/`, `src/hooks/` |
+| 3 Script | Built: fact-cited scripts, 1–3 hooks per body, claims checker with one repair round | `src/script/` |
+| 4 Assets | Built: ElevenLabs/flite voice, word timings, AI b-roll presets, licensed music folder | `src/assets/` |
+| 5 Render | Built: FFmpeg and Remotion renderers on one render spec; carousels | `src/render/` |
+| 6 QA gate | Built: media, loudness, safe zones, hook timing, claims, platform lengths, AI rules, Claude vision; review page | `src/qa/`, `src/review/` |
+| 7 Publish | Built, not yet run against live APIs: Meta ads, TikTok ads, TikTok, YouTube, Instagram | `src/publish/` |
+| 8 Measure | Built, not yet run live: Meta insights, TikTok reports | `src/metrics/` |
+| 9 Learn | Built: attribute ranking with shrinkage, briefs that need approval | `src/learn/` |
+
 **About the evidence.** Each step lists what other people report. Most public material on this topic is vendor and agency blogs, not independent studies, and the numbers disagree between sources. Treat every benchmark and limit here as a starting hypothesis and re-check platform limits and policies against official docs at build time. Sources are listed at the end.
 
 ## The three findings that shape the whole design

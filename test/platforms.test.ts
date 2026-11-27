@@ -136,3 +136,21 @@ test("carousel slides: hook first, CTA with price last, readable body text", asy
   assert.equal(files.length, 4);
   assert.ok(files.every((f) => existsSync(f)));
 });
+
+test("Shotstack example converts a render spec into an edit with all tracks", async () => {
+  const { toShotstackEdit } = await import("../examples/shotstack-render.js");
+  const spec = {
+    width: 1080, height: 1920, fps: 30, duration: 3,
+    scenes: [{ start: 0, duration: 3, kind: "image", file: "assets/images/frame-0.png", motion: "punch_in" }],
+    voice: [{ file: "assets/voice/c01/h0.wav", start: 0.05, duration: 2 }],
+    music: { file: "assets/music/track.mp3", volume: 0.22 },
+    captions: [{ start: 0, end: 1, words: [{ word: "watch", start: 0, end: 0.5 }, { word: "this", start: 0.5, end: 1 }] }],
+    overlays: [{ start: 0, end: 1.5, text: "HOOK", lines: ["HOOK"], fontSize: 70, style: "hook", centerY: 430, box: { x: 0, y: 0, w: 1, h: 1 } }],
+  } as unknown as RenderSpec;
+  const edit = toShotstackEdit(spec, (p: string) => `https://cdn.example.com/${p}`) as any;
+  assert.equal(edit.output.size.height, 1920);
+  assert.equal(edit.timeline.soundtrack.src, "https://cdn.example.com/assets/music/track.mp3");
+  assert.equal(edit.timeline.tracks[0].clips[0].asset.text, "WATCH THIS");
+  assert.equal(edit.timeline.tracks[3].clips[0].effect, "zoomInFast");
+  assert.ok(edit.timeline.tracks[1].clips[0].offset.y > 0, "a hook near the top has a positive y offset");
+});
