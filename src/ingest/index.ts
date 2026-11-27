@@ -57,6 +57,7 @@ export async function ingestProduct(rawUrl: string, fetcher: Fetcher = httpFetch
     url,
     fetchedAt: new Date().toISOString(),
     claims: { allowed: [], forbidden: [] },
+    merchandising: {},
     quality: scoreQuality(extracted),
   });
 }

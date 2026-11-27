@@ -1,2 +1,7 @@
 node_modules/
 data/
+.env
+assets/music/*
+!assets/music/README.md
+assets/fonts/*
+!assets/fonts/README.md

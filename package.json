@@ -3,17 +3,31 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "ingest": "tsx src/cli.ts",
+    "vvs": "tsx src/cli.ts",
+    "demo": "tsx src/cli.ts demo",
+    "review": "tsx src/cli.ts review",
     "test": "tsx --test test/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "docs:hooks": "tsx scripts/gen-hooks-doc.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@remotion/bundler": "^4.0.547",
+    "@remotion/renderer": "^4.0.547",
     "cheerio": "^1.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.547",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
