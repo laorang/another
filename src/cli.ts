@@ -5,7 +5,9 @@ import { readJsonIfExists } from "./core/store.js";
 import { approveBrief, listBriefs } from "./learn/store.js";
 import { createDemoProduct } from "./pipeline/demo.js";
 import { learnStage, metricsStage, type MetricsPlatform } from "./pipeline/loop.js";
+import { GOALS, type Goal } from "./platforms/profiles.js";
 import {
+  carouselStage,
   createContext,
   createRenderer,
   ingestStage,
@@ -26,12 +28,15 @@ const HELP = `Vertical video system — automated short-form product videos
 Usage: npm run vvs -- <command> [options]
 
   make <url|productId>        ingest → plan → scripts → render → QA in one go
-      --concepts N --hooks N --renderer ffmpeg|remotion
+      --goal ads|organic|rewards --concepts N --hooks N --renderer ffmpeg|remotion
   ingest <url...>             scrape product pages into data/products/
-  plan <productId>            angles + concept matrix  [--concepts N] [--force]
+  plan <productId>            angles + concept matrix  [--goal ads|organic|rewards] [--concepts N] [--force]
+                              ads: 15–30 s paid tests · organic: 15–35 s shop-tagged posts
+                              rewards: 61–75 s originals for TikTok Creator Rewards / Snapchat
   script <batchId>            write scripts            [--force]
   render <batchId>            voice, b-roll, render    [--renderer ffmpeg|remotion] [--force] [--only c01-h1,...]
   qa <batchId>                automated checks         [--no-vision]
+  carousel <batchId>          photo-mode slides (TikTok / Instagram carousels) from the scripts
   review                      open the review page     [--port 4317]
   approve <batchId> <creativeId...>   mark creatives approved
   reject <batchId> <creativeId> --note "why"
@@ -62,6 +67,7 @@ async function main() {
     allowPositionals: true,
     options: {
       concepts: { type: "string" },
+      goal: { type: "string" },
       hooks: { type: "string" },
       renderer: { type: "string" },
       force: { type: "boolean" },
@@ -91,6 +97,8 @@ async function main() {
   const renderer = values.renderer ? createRenderer(config, values.renderer === "remotion" ? "remotion" : "ffmpeg") : undefined;
   const concepts = values.concepts ? Number(values.concepts) : undefined;
   const only = values.only ? list(values.only) : undefined;
+  if (values.goal && !(GOALS as readonly string[]).includes(values.goal)) throw new Error(`--goal must be one of: ${GOALS.join(", ")}`);
+  const goal = values.goal as Goal | undefined;
   console.log(`[llm: ${config.llm.provider}${config.llm.provider === "claude" ? ` ${config.llm.model}` : ""} | voice: ${config.tts.provider} | b-roll: ${config.broll.provider} | renderer: ${renderer?.name ?? config.render.renderer}]`);
 
   switch (command) {
@@ -99,7 +107,11 @@ async function main() {
       break;
 
     case "plan":
-      await planStage(ctx, need(args[0], "productId"), { concepts, force: values.force });
+      await planStage(ctx, need(args[0], "productId"), { concepts, force: values.force, goal });
+      break;
+
+    case "carousel":
+      await carouselStage(ctx, need(args[0], "batchId"));
       break;
 
     case "script":
@@ -117,7 +129,7 @@ async function main() {
     case "make": {
       const target = need(args[0], "url or productId");
       const productId = /^https?:/.test(target) ? (await ingestStage(ctx, target)).productId : target;
-      const batch = await planStage(ctx, productId, { concepts, force: values.force });
+      const batch = await planStage(ctx, productId, { concepts, force: values.force, goal });
       await scriptStage(ctx, batch.id);
       await produceStage(ctx, batch.id, { renderer });
       await qaStage(ctx, batch.id, { vision: !values["no-vision"] });
@@ -128,7 +140,7 @@ async function main() {
     case "demo": {
       const demoCtx = { ...ctx, allowLocalFiles: true };
       const productId = await createDemoProduct(demoCtx);
-      const batch = await planStage(demoCtx, productId, { concepts: concepts ?? 3 });
+      const batch = await planStage(demoCtx, productId, { concepts: concepts ?? 3, goal });
       await scriptStage(demoCtx, batch.id);
       await produceStage(demoCtx, batch.id, { renderer });
       await qaStage(demoCtx, batch.id, { vision: !values["no-vision"] });

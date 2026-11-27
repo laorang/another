@@ -1,7 +1,29 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { PRICES } from "../config.js";
 import { defaultHttp, poll, request, requestJson, type HttpClient } from "../core/http.js";
+
+/**
+ * Image-to-video models on fal that suit product b-roll (docs/RESEARCH.md).
+ * Prices are approximate USD per generated second; check fal's model pages.
+ */
+export const FAL_PRESETS = {
+  "kling-v3": {
+    model: "fal-ai/kling-video/v3/turbo/standard/image-to-video",
+    pricePerSecond: 0.09,
+    note: "Most often favoured for keeping the product's shape and label stable.",
+  },
+  "kling-v3-pro": {
+    model: "fal-ai/kling-video/v3/turbo/pro/image-to-video",
+    pricePerSecond: 0.14,
+    note: "Higher quality Kling tier.",
+  },
+  "seedance-2": {
+    model: "bytedance/seedance-2.0/image-to-video",
+    pricePerSecond: 0.3,
+    note: "Strong physics and lifestyle motion; its reference-to-video endpoint takes up to 9 product images.",
+  },
+} as const;
+export type FalPreset = keyof typeof FAL_PRESETS;
 
 /**
  * fal.ai queue API: submit to https://queue.fal.run/{model}, poll the returned
@@ -44,6 +66,9 @@ export interface BrollRequest {
   imageFile?: string;
   prompt: string;
   seconds: number;
+  /** Model-specific fields merged into the request (VVS_FAL_EXTRA_INPUT). */
+  extraInput?: Record<string, unknown>;
+  pricePerSecond?: number;
 }
 
 const PRODUCT_SAFETY =
@@ -70,11 +95,12 @@ export async function generateBroll(
     prompt: `${req.prompt}. ${PRODUCT_SAFETY}`,
     image_url: imageUrl,
     duration: String(req.seconds),
+    ...(req.extraInput ?? {}),
   });
   const url = out.video?.url;
   if (!url) throw new Error(`fal ${model} returned no video URL`);
   const res = await request(http, url, { timeoutMs: 300_000 });
   await mkdir(path.dirname(outFile), { recursive: true });
   await writeFile(outFile, Buffer.from(await res.arrayBuffer()));
-  return { file: outFile, costUsd: req.seconds * PRICES.falVideoPerSecond };
+  return { file: outFile, costUsd: req.seconds * (req.pricePerSecond ?? FAL_PRESETS["kling-v3"].pricePerSecond) };
 }

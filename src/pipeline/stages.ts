@@ -8,7 +8,9 @@ import { createTts, type SpeechClip, type TtsProvider } from "../assets/tts.js";
 import type { Config } from "../config.js";
 import { Workspace, readJson, readJsonIfExists, shortHash, slugify, writeJson } from "../core/store.js";
 import type { HttpClient } from "../core/http.js";
+import { regulatedCategory } from "../compliance/categories.js";
 import { formatPrice, shortProductName } from "../hooks/select.js";
+import { targetsTikTok, type Goal } from "../platforms/profiles.js";
 import { ingestProduct } from "../ingest/index.js";
 import { ProductRecordSchema, type ProductRecord } from "../ingest/types.js";
 import { latestApprovedBrief } from "../learn/store.js";
@@ -18,12 +20,13 @@ import { probeMedia } from "../qa/probe.js";
 import { visionCheck } from "../qa/vision.js";
 import { extractThumbnail, FfmpegRenderer, type Renderer } from "../render/ffmpeg.js";
 import { RemotionRenderer } from "../render/remotion/render.js";
+import { carouselSlides, renderCarousel } from "../render/carousel.js";
 import { buildRenderSpec, type RenderSpec, type SpokenSegment } from "../render/spec.js";
 import { writeScript } from "../script/generate.js";
 import { ScriptSchema, type Script } from "../script/schema.js";
 import { generateAngles } from "../strategy/angles.js";
 import { buildFacts } from "../strategy/facts.js";
-import { buildConceptMatrix } from "../strategy/matrix.js";
+import { buildConceptMatrix, factSeconds } from "../strategy/matrix.js";
 import { BatchSchema, type Batch } from "../strategy/types.js";
 
 export interface Ctx {
@@ -102,8 +105,9 @@ export function effectiveProduct(product: ProductRecord, batch: Pick<Batch, "sug
 export async function planStage(
   ctx: Ctx,
   productId: string,
-  opts: { concepts?: number; force?: boolean } = {},
+  opts: { concepts?: number; force?: boolean; goal?: Goal } = {},
 ): Promise<Batch> {
+  const goal = opts.goal ?? "ads";
   const product = await loadProduct(ctx.ws, productId);
   if (!product.quality.ready && !opts.force) {
     throw new Error(`Product ${productId} is not ready (${product.quality.issues.join("; ")}). Fix the page or pass --force.`);
@@ -117,6 +121,7 @@ export async function planStage(
   const brief = await latestApprovedBrief(ctx.ws);
   const concepts = buildConceptMatrix(effectiveProduct(product, partial), strategy.angles, {
     count: opts.concepts ?? ctx.config.conceptsPerBatch,
+    goal,
     voiceSlots: ctx.config.voiceSlots,
     syntheticVoice: true,
     seed: batchId,
@@ -128,6 +133,7 @@ export async function planStage(
     id: batchId,
     productId,
     createdAt: new Date().toISOString(),
+    goal,
     strategySource: strategy.source,
     angles: strategy.angles,
     imageNotes: strategy.imageNotes,
@@ -138,7 +144,17 @@ export async function planStage(
   });
   await writeJson(ctx.ws.batchFile(batchId), batch);
   await writeJson(path.join(ctx.ws.batchDir(batchId), "costs.json"), [{ stage: "plan", provider: strategy.source, usd: strategy.costUsd }]);
-  ctx.log(`  ${strategy.angles.length} angles, ${concepts.length} concepts (${strategy.source})`);
+  ctx.log(`  goal ${goal}: ${strategy.angles.length} angles, ${concepts.length} concepts (${strategy.source})`);
+  if (goal === "rewards" && factSeconds(product) < 61) {
+    ctx.log(
+      `  ! the product facts only fill about ${factSeconds(product)} s of narration; payout programs need over 60 s. ` +
+        "Add description, benefits, reviews or approved claims to the product record, or QA will block short videos.",
+    );
+  }
+  const regulated = regulatedCategory(product);
+  if (regulated && targetsTikTok(goal)) {
+    ctx.log(`  ${regulated.replace(/_/g, " ")} product: AI b-roll is off for this batch (TikTok Shop rule on AI product-effect imagery)`);
+  }
   for (const c of concepts) ctx.log(`  ${c.id} ${c.format.padEnd(16)} hook=${c.hookId.padEnd(20)} angle=${c.angleId} (${c.mode})`);
   return batch;
 }
@@ -153,6 +169,13 @@ export async function loadBatch(ws: Workspace, batchId: string): Promise<Batch> 
 
 const scriptPath = (ws: Workspace, batchId: string, conceptId: string) => path.join(ws.batchDir(batchId), "scripts", `${conceptId}.json`);
 
+/** AI b-roll budget for a batch: off without a provider, and off for regulated categories on TikTok. */
+export function brollAllowance(config: Config, product: ProductRecord, goal: Goal): number {
+  if (config.broll.provider === "none") return 0;
+  if (regulatedCategory(product) && targetsTikTok(goal)) return 0;
+  return config.broll.maxPerVideo;
+}
+
 export async function scriptStage(ctx: Ctx, batchId: string, opts: { force?: boolean } = {}): Promise<Script[]> {
   const batch = await loadBatch(ctx.ws, batchId);
   const product = effectiveProduct(await loadProduct(ctx.ws, batch.productId), batch);
@@ -162,7 +185,7 @@ export async function scriptStage(ctx: Ctx, batchId: string, opts: { force?: boo
     facts: buildFacts(product),
     syntheticVoice: true,
     hooksPerConcept: ctx.config.hooksPerConcept,
-    maxBroll: ctx.config.broll.provider === "none" ? 0 : ctx.config.broll.maxPerVideo,
+    maxBroll: brollAllowance(ctx.config, product, batch.goal),
   };
   const scripts: Script[] = [];
   for (const concept of batch.concepts) {
@@ -217,7 +240,8 @@ export async function produceStage(
   const batchDir = ws.batchDir(batchId);
   const tts = createTts(config, ctx.http);
   const renderer = opts.renderer ?? createRenderer(config);
-  const fal = config.broll.provider === "fal" && process.env.FAL_KEY ? new FalClient(process.env.FAL_KEY, ctx.http) : undefined;
+  const allowBroll = brollAllowance(config, product, batch.goal) > 0;
+  const fal = allowBroll && config.broll.provider === "fal" && process.env.FAL_KEY ? new FalClient(process.env.FAL_KEY, ctx.http) : undefined;
 
   ctx.log(`Preparing ${product.images.length} product images`);
   const prepared = await prepareImages(product.images, batchDir, { http: ctx.http, allowLocalFiles: ctx.allowLocalFiles });
@@ -243,12 +267,13 @@ export async function produceStage(
     for (const [k, beat] of script.body.entries()) {
       if (beat.visual.kind !== "broll" || !beat.visual.brollPrompt) continue;
       const out = path.join(ws.assetsDir(batchId), "broll", `${concept.id}-b${k}.mp4`);
+      if (!allowBroll) continue;
       if (existsSync(out)) {
         brollByBeat.set(k, rel(out));
         continue;
       }
       if (!fal) continue;
-      const estimate = config.broll.clipSeconds * 0.07;
+      const estimate = config.broll.clipSeconds * config.broll.pricePerSecond;
       if (script.costUsd + brollSpend + estimate > config.maxCostPerVideoUsd) {
         ctx.log(`  ${concept.id}: skipping b-roll for beat ${k + 1} (cost cap $${config.maxCostPerVideoUsd})`);
         continue;
@@ -264,6 +289,8 @@ export async function produceStage(
             imageFile: path.join(batchDir, img.source),
             prompt: beat.visual.brollPrompt,
             seconds: config.broll.clipSeconds,
+            extraInput: config.broll.extraInput,
+            pricePerSecond: config.broll.pricePerSecond,
           },
           out,
           ctx.http,
@@ -357,6 +384,36 @@ export async function produceStage(
 }
 
 // ---------------------------------------------------------------------------
+// Carousels (TikTok photo mode, Instagram carousels)
+// ---------------------------------------------------------------------------
+
+export async function carouselStage(ctx: Ctx, batchId: string): Promise<string[]> {
+  const { ws, config } = ctx;
+  const batch = await loadBatch(ws, batchId);
+  const product = effectiveProduct(await loadProduct(ws, batch.productId), batch);
+  const batchDir = ws.batchDir(batchId);
+  const prepared = await prepareImages(product.images, batchDir, { http: ctx.http, allowLocalFiles: ctx.allowLocalFiles });
+  const frames = new Map(prepared.map((p) => [p.index, { frame: path.join(batchDir, p.frame), card: path.join(batchDir, p.card) }]));
+  const dirs: string[] = [];
+  for (const concept of batch.concepts) {
+    const script = await loadScript(ws, batchId, concept.id);
+    const fails = script.issues.filter((i) => i.severity === "fail");
+    if (fails.length) {
+      ctx.log(`  skip carousel ${concept.id}: script has claim problems (${fails.map((f) => f.code).join(", ")})`);
+      continue;
+    }
+    const outDir = path.join(batchDir, "carousels", concept.id);
+    const slides = carouselSlides(script, { priceText: formatPrice(product.price, product.currency) });
+    const files = await renderCarousel(slides, frames, outDir, { fontDir: config.render.fontDir, fontFamily: config.render.fontFamily });
+    const tags = script.hashtags.map((h) => `#${h}`).join(" ");
+    await writeJson(path.join(outDir, "post.json"), { caption: `${script.primaryText}${tags ? `\n\n${tags}` : ""}`, slides: files.map((f) => path.basename(f)) });
+    ctx.log(`  carousel ${concept.id}: ${files.length} slides -> ${outDir}`);
+    dirs.push(outDir);
+  }
+  return dirs;
+}
+
+// ---------------------------------------------------------------------------
 // QA
 // ---------------------------------------------------------------------------
 
@@ -372,7 +429,7 @@ export async function qaStage(ctx: Ctx, batchId: string, opts: { vision?: boolea
     const spec = await readJson<RenderSpec>(path.join(dir, "render-spec.json"));
     const script = await loadScript(ws, batchId, spec.meta.conceptId);
     const media = await probeMedia(video);
-    const checks = runChecks({ creativeId, media, spec, script, product });
+    const checks = runChecks({ creativeId, media, spec, script, product, goal: batch.goal });
 
     if (ctx.llm && opts.vision !== false) {
       try {

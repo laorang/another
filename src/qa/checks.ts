@@ -1,4 +1,6 @@
+import { REGULATED_RULE, regulatedCategory } from "../compliance/categories.js";
 import type { ProductRecord } from "../ingest/types.js";
+import { GOAL_TARGETS, PROFILES, type Goal } from "../platforms/profiles.js";
 import { SAFE_UNION, contains } from "../render/layout.js";
 import type { RenderSpec } from "../render/spec.js";
 import type { Script } from "../script/schema.js";
@@ -29,12 +31,6 @@ export interface QaReport {
   disclosure: Disclosure;
 }
 
-/** Length windows per placement: [hard min, recommended min, recommended max, hard max] in seconds. */
-export const DURATION_RULES = {
-  tiktokAds: [5, 9, 34, 60],
-  reels: [3, 9, 30, 90],
-  shorts: [3, 9, 45, 180],
-} as const;
 
 export function disclosureFor(spec: RenderSpec): Disclosure {
   const reasons: string[] = [];
@@ -62,9 +58,13 @@ export function runChecks(input: {
   spec: RenderSpec;
   script: Script;
   product: ProductRecord;
+  /** Decides which platforms' length and payout rules apply (default "ads"). */
+  goal?: Goal;
   now?: Date;
 }): Check[] {
   const { media, spec, script, product } = input;
+  const goal = input.goal ?? "ads";
+  const targets = GOAL_TARGETS[goal].map((id) => PROFILES[id]);
   const checks: Check[] = [];
   const add = (id: string, status: Check["status"], message: string) => checks.push({ id, status, message });
 
@@ -81,15 +81,34 @@ export function runChecks(input: {
     `${media.videoCodec}/${media.pixelFormat}, audio ${media.audioCodec ?? "missing"}`,
   );
 
-  // Length against placement windows.
+  // Length against each target platform's window (docs/RESEARCH.md).
   const d = media.duration;
-  const tooLong = Object.entries(DURATION_RULES).filter(([, r]) => d > r[3]).map(([k]) => k);
-  const outsideSweetSpot = Object.entries(DURATION_RULES).filter(([, r]) => d < r[1] || d > r[2]).map(([k]) => k);
+  const disallowed = targets.filter((p) => d > p.duration.max || d < p.duration.min).map((p) => p.name);
+  // Payout videos are deliberately longer than the platforms' usual sweet spot; only hard limits apply to them.
+  const offSweetSpot = goal === "rewards" ? [] : targets.filter((p) => d < p.duration.sweetMin || d > p.duration.sweetMax).map((p) => p.name);
   add(
     "duration",
-    tooLong.length ? "fail" : outsideSweetSpot.length ? "warn" : "pass",
-    `${d.toFixed(1)} s${tooLong.length ? ` — too long for ${tooLong.join(", ")}` : outsideSweetSpot.length ? ` — outside the usual range for ${outsideSweetSpot.join(", ")}` : ""}`,
+    disallowed.length ? "fail" : offSweetSpot.length ? "warn" : "pass",
+    `${d.toFixed(1)} s${disallowed.length ? ` — outside the allowed length for ${disallowed.join(", ")}` : offSweetSpot.length ? ` — outside the usual range for ${offSweetSpot.join(", ")}` : ` — fits ${targets.map((p) => p.name).join(", ")}`}`,
   );
+
+  // Payout programs only pay above a minimum length.
+  if (goal === "rewards") {
+    const short = targets.filter((p) => p.payout && d < p.payout.minDuration);
+    add(
+      "payout_length",
+      short.length ? "fail" : "pass",
+      short.length
+        ? `${d.toFixed(1)} s is too short for ${short.map((p) => `${p.payout!.program} (needs ≥ ${p.payout!.minDuration} s)`).join(", ")}`
+        : "long enough for every targeted payout program",
+    );
+  }
+
+  // TikTok Shop: no AI product-effect imagery for Beauty, Personal Care and Health.
+  const regulated = regulatedCategory(product);
+  if (regulated && spec.disclosure.aiVideo && targets.some((p) => p.id === "tiktok" || p.id === "tiktok-ads")) {
+    add("tiktok_shop_ai", "fail", `${regulated.replace(/_/g, " ")} product with AI-generated video on a TikTok target. ${REGULATED_RULE}`);
+  }
 
   // Loudness: platforms normalise to about -14 LUFS; clipping is never fine.
   if (media.loudness == null) add("loudness", "fail", "no measurable audio");

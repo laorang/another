@@ -27,6 +27,8 @@ const FORMAT_GUIDE: Record<Format, string> = {
   offer: "an offer beat stating the real price facts, then 1–2 benefit beats.",
   comparison:
     "contrast what the alternative category typically leaves you with (phrase it as a question or a neutral observation, no claims about competitors) with what the product does, citing facts.",
+  deep_dive:
+    "a complete buyer's guide that must run over 60 seconds: context (who it's for) → every benefit as its own beat → how to use it or what's in the box (from the specs) → 2 real review quotes → rating → who it is NOT for (honest, from the facts) → CTA. Original and useful on its own, not a stretched ad.",
 };
 
 export function systemPrompt(ctx: ScriptContext): string {
@@ -269,6 +271,32 @@ export function templateScript(ctx: ScriptContext, concept: Concept, angle: Angl
       body.push({ role: "problem", voiceover: `Most people just grab ${vars.alternative ?? "whatever is closest"}.`, onScreenText: null, visual: nextVisual() });
       body.push({ role: "solution", voiceover: `Here's what you get with the ${name} instead.`, onScreenText: name, visual: nextVisual() });
       for (const b of benefits.slice(0, 2)) body.push(benefitBeat(b, "benefit"));
+      break;
+    }
+    case "deep_dive": {
+      body.push({ role: "solution", voiceover: `Here's everything you should know about the ${name}.`, onScreenText: name, visual: nextVisual() });
+      const descFacts = facts.filter((f) => f.kind === "description").slice(0, 6);
+      for (const f of descFacts) {
+        claims.push({ text: f.text, factIds: [f.id] });
+        body.push({ role: "benefit", voiceover: sentence(f.text), onScreenText: null, visual: nextVisual() });
+      }
+      product.benefits.forEach((b, i) => body.push(benefitBeat(b, "benefit", `${i + 1}`)));
+      for (const f of facts.filter((x) => x.kind === "spec").slice(0, 3)) {
+        claims.push({ text: f.text, factIds: [f.id] });
+        body.push({ role: "demo", voiceover: sentence(f.text), onScreenText: null, visual: nextVisual("card") });
+      }
+      for (const r of reviews.slice(0, 3)) {
+        const fact = facts.find((f) => f.kind === "review" && f.text.includes(r.body.slice(0, 40)));
+        const line = `One customer wrote: “${r.body.replace(/[.!]+$/, "")}.”`;
+        if (fact) claims.push({ text: line, factIds: [fact.id] });
+        body.push({ role: "proof", voiceover: line, onScreenText: null, visual: nextVisual("card") });
+      }
+      for (const f of facts.filter((x) => x.kind === "approved")) {
+        claims.push({ text: f.text, factIds: [f.id] });
+        body.push({ role: "benefit", voiceover: sentence(f.text.replace(/^Approved claim:\s*/, "")), onScreenText: null, visual: nextVisual() });
+      }
+      const p = proofBeat();
+      if (p && p.voiceover.startsWith("Rated")) body.push(p);
       break;
     }
     case "demo":

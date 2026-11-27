@@ -46,6 +46,11 @@ export const ProductRecordSchema = z.object({
       category: z.string().optional(),
       /** What shoppers use instead, for comparison hooks, e.g. "drugstore serums". */
       alternative: z.string().optional(),
+      /**
+       * Overrides automatic detection of TikTok Shop's regulated categories
+       * (no AI product-effect imagery). "none" turns the restriction off.
+       */
+      regulatedCategory: z.enum(["beauty_personal_care", "health", "none"]).optional(),
     })
     .default({}),
   quality: z.object({

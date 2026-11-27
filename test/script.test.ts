@@ -20,6 +20,7 @@ function setup(hooksPerConcept = 2) {
     id: "b1",
     productId: "p1",
     createdAt: new Date().toISOString(),
+    goal: "ads",
     strategySource: "template",
     angles,
     imageNotes: [],

@@ -74,6 +74,8 @@ export interface AssOverlay {
   fontSize: number;
   style: TextStyleName;
   centerY: number;
+  /** Fade in over 80 ms (default). Turn off for still images, where only frame 0 exists. */
+  fade?: boolean;
 }
 
 function assTime(t: number): string {
@@ -138,7 +140,7 @@ export function buildAss(captions: CaptionPage[], overlays: AssOverlay[], theme:
     const styleName = TEXT_STYLES[o.style].box ? "Box" : "Plain";
     const text = o.lines.map(assText).join("\\N");
     events.push(
-      `Dialogue: 1,${assTime(o.start)},${assTime(o.end)},${styleName},,0,0,0,,{\\pos(${CANVAS.width / 2},${o.centerY})\\fs${o.fontSize}\\fad(80,0)}${text}`,
+      `Dialogue: 1,${assTime(o.start)},${assTime(o.end)},${styleName},,0,0,0,,{\\pos(${CANVAS.width / 2},${o.centerY})\\fs${o.fontSize}${o.fade === false ? "" : "\\fad(80,0)"}}${text}`,
     );
   }
 

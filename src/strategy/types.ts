@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AWARENESS, FORMATS } from "../hooks/library.js";
+import { GOALS } from "../platforms/profiles.js";
 
 export const AngleSchema = z.object({
   id: z.string(),
@@ -36,6 +37,8 @@ export const BatchSchema = z.object({
   id: z.string(),
   productId: z.string(),
   createdAt: z.string(),
+  /** What the batch is for; decides formats, lengths and the platforms QA checks against. */
+  goal: z.enum(GOALS).default("ads"),
   /** How the angles were produced: by Claude or the offline fallback. */
   strategySource: z.enum(["claude", "template"]),
   angles: z.array(AngleSchema),

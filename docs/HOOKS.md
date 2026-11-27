@@ -30,7 +30,7 @@ Vendor-reported, definitions differ (2 s vs 3 s views). Use your own account bas
 
 Rule of thumb from the same sources: below 25% fix or kill the opening, above 30% it is worth scaling, above 40% scale hard. ([hookRateMedians](#src-hookRateMedians), [segwiseHowland](#src-segwiseHowland))
 
-## Hooks the pipeline can make on its own (19)
+## Hooks the pipeline can make on its own (20)
 
 The pipeline only uses a hook when the product data supports it: sale hooks need a real compare-at price, newness needs `merchandising.isNew`, deadlines need a real `offer.endsAt`, review hooks need real reviews.
 
@@ -83,7 +83,7 @@ The pipeline only uses a hook when the product data supports it: sale hooks need
 - **Example lines:** “If {pain}, watch this.” · “{pain}? Here's the fix.” · “This is for anyone who's tired of {pain}.”
 - **On screen:** “{pain}?” · “TIRED OF THIS?”
 - **First 1–2 seconds:** Show the problem or the product solving it immediately — no logo intro. Opener: `punch_in`.
-- **Best for:** awareness problem, solution; formats problem_solution, demo, comparison.
+- **Best for:** awareness problem, solution; formats problem_solution, demo, comparison, deep_dive.
 - **Evidence:** Problem call-outs are one of the most reliable openers; specific pains land, generic ones fall flat. ([imagineTikTok](#src-imagineTikTok), [howland](#src-howland), [superside](#src-superside))
 
 ### Pain question `question`
@@ -91,7 +91,7 @@ The pipeline only uses a hook when the product data supports it: sale hooks need
 - **Example lines:** “Are you still dealing with {pain}?” · “Why does nobody talk about {pain}?”
 - **On screen:** “STILL {pain}?”
 - **First 1–2 seconds:** Close shot of the product or the problem area, moving. Opener: `punch_in`.
-- **Best for:** awareness problem; formats problem_solution, comparison.
+- **Best for:** awareness problem; formats problem_solution, comparison, deep_dive.
 - **Evidence:** “Are you still [problem]?” is a standard question template in ecommerce hook guides. ([imagineTikTok](#src-imagineTikTok), [opusReels](#src-opusReels))
 
 ### Audience call-out (qualifying) `audience_callout`
@@ -99,7 +99,7 @@ The pipeline only uses a hook when the product data supports it: sale hooks need
 - **Example lines:** “If you're {audience}, you need to see this.” · “{audience}: this one's for you.”
 - **On screen:** “{audience}?”
 - **First 1–2 seconds:** Product in context the audience recognises. Opener: `static`.
-- **Best for:** awareness problem, solution; formats problem_solution, listicle, demo.
+- **Best for:** awareness problem, solution; formats problem_solution, listicle, demo, deep_dive.
 - **Evidence:** Qualifying (“If you're a [specific person]…”) hooks are in Curtis Howland's list of hooks that hold up across accounts. ([howland](#src-howland))
 
 ### Result first `result_first`
@@ -107,7 +107,7 @@ The pipeline only uses a hook when the product data supports it: sale hooks need
 - **Example lines:** “This is what {result} looks like.” · “Here's {result} — in one shot.”
 - **On screen:** “{result}”
 - **First 1–2 seconds:** Open on the end result or the product in use; explain after. Opener: `zoom_out`.
-- **Best for:** awareness problem, solution, product; formats demo, problem_solution, review_montage.
+- **Best for:** awareness problem, solution, product; formats demo, problem_solution, review_montage, deep_dive.
 - **Evidence:** Result-first reveals are a staple hook pattern; TikTok reports ~50% of an ad's impact lands in the first 2 seconds, so show the payoff there. ([superside](#src-superside), [tiktokResonance](#src-tiktokResonance))
 - **Caution:** Show only results the product really delivers; no simulated before/after.
 
@@ -124,7 +124,7 @@ The pipeline only uses a hook when the product data supports it: sale hooks need
 - **Example lines:** “Nobody expects a {category} to {benefitBase}.” · “The {category} detail most people miss.”
 - **On screen:** “WAIT FOR IT” · “NOBODY TALKS ABOUT THIS”
 - **First 1–2 seconds:** Tight crop that hides part of the product, revealed on the next cut. Opener: `zoom_out`.
-- **Best for:** awareness unaware, problem, solution; formats demo, listicle, problem_solution.
+- **Best for:** awareness unaware, problem, solution; formats demo, listicle, problem_solution, deep_dive.
 - **Evidence:** Opening a question and closing it later (a curiosity loop) holds viewers until the answer. ([curiosityLoops](#src-curiosityLoops), [replo](#src-replo))
 - **Caution:** Close the loop in the video; an unresolved tease reads as clickbait.
 
@@ -160,7 +160,7 @@ The pipeline only uses a hook when the product data supports it: sale hooks need
 - **Example lines:** “3 reasons to try the {product}.” · “3 things the {product} does that {alternative} can't.”
 - **On screen:** “3 REASONS” · “3 THINGS”
 - **First 1–2 seconds:** Big number on screen, product behind it; one cut per item. Opener: `punch_in`.
-- **Best for:** awareness solution, product; formats listicle.
+- **Best for:** awareness solution, product; formats listicle, deep_dive.
 - **Evidence:** Listicles stack benefits and handle objections mid-funnel; “[Number] [things] that [outcome]” is a standard Reels formula. ([aumovo](#src-aumovo), [opusReels](#src-opusReels))
 
 ### Us vs. them `us_vs_them`
@@ -177,7 +177,7 @@ The pipeline only uses a hook when the product data supports it: sale hooks need
 - **Example lines:** “{reviewCount} reviews. {rating} stars. Here's why.” · “Rated {rating} stars by {reviewCount} customers.”
 - **On screen:** “★ {rating} · {reviewCount} REVIEWS”
 - **First 1–2 seconds:** Stars and count over the hero shot. Opener: `punch_in`.
-- **Best for:** awareness solution, product; formats review_montage, demo, offer; needs rating.
+- **Best for:** awareness solution, product; formats review_montage, demo, offer, deep_dive; needs rating.
 - **Evidence:** “Number as proof” and social-proof drops are common reliable openers. ([replo](#src-replo), [howland](#src-howland))
 - **Caution:** Use the live rating and count from the product page; never round up.
 
@@ -186,7 +186,7 @@ The pipeline only uses a hook when the product data supports it: sale hooks need
 - **Example lines:** “One customer put it like this: “{reviewQuote}”” · ““{reviewQuote}””
 - **On screen:** ““{reviewQuote}””
 - **First 1–2 seconds:** Quote card over the product. Opener: `static`.
-- **Best for:** awareness solution, product; formats review_montage, problem_solution; needs reviews.
+- **Best for:** awareness solution, product; formats review_montage, problem_solution, deep_dive; needs reviews.
 - **Evidence:** Real reviews are the cheapest credible proof; quote them rather than paraphrase. ([replo](#src-replo))
 - **Caution:** Quote real, representative reviews verbatim. Never invent or edit testimonials.
 
@@ -195,8 +195,17 @@ The pipeline only uses a hook when the product data supports it: sale hooks need
 - **Example lines:** “POV: you finally found a {category} that {benefitVerb}.” · “POV: {result}.”
 - **On screen:** “POV: {result}”
 - **First 1–2 seconds:** Product in a lifestyle context, first-person framing. Opener: `zoom_out`.
-- **Best for:** awareness problem, solution; formats demo, problem_solution.
+- **Best for:** awareness problem, solution; formats demo, problem_solution, deep_dive.
 - **Evidence:** POV formats hit ~8.3% in Motion's 2026 visual-format table. ([motion2026pdf](#src-motion2026pdf), [heista2026](#src-heista2026))
+
+### Buyer's guide `buyer_guide`
+
+- **Example lines:** “Everything to know before you buy the {product}.” · “Thinking about a {category}? Watch this first.”
+- **On screen:** “WATCH BEFORE YOU BUY” · “WHAT TO KNOW”
+- **First 1–2 seconds:** Hero product shot, then a fast cut to the first point. Opener: `punch_in`.
+- **Best for:** awareness solution, product; formats deep_dive, listicle.
+- **Evidence:** Longer explainers suit payout programs that only pay for videos over one minute (TikTok Creator Rewards); numbered, objection-handling formats stack benefits mid-funnel. ([aumovo](#src-aumovo), [opusReels](#src-opusReels))
+- **Caution:** Keep every point factual; a long video is more claims to check, not fewer.
 
 ## Hooks that need a real person or real footage (4)
 

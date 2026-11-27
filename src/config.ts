@@ -1,3 +1,5 @@
+import { FAL_PRESETS, type FalPreset } from "./assets/broll.js";
+
 /**
  * All runtime settings come from environment variables (or a `.env` file the
  * CLI loads). Nothing here has side effects, so tests can build configs freely.
@@ -25,7 +27,12 @@ export interface Config {
   };
   broll: {
     provider: "none" | "fal";
+    preset: string;
     falModel: string;
+    /** Approximate USD per generated second, for the per-video cost cap. */
+    pricePerSecond: number;
+    /** Extra model-specific input fields (JSON), merged into every request. */
+    extraInput: Record<string, unknown>;
     maxPerVideo: number;
     clipSeconds: number;
   };
@@ -92,6 +99,16 @@ function oneOf<T extends string>(v: string | undefined, allowed: readonly T[], f
   return v && (allowed as readonly string[]).includes(v) ? (v as T) : fallback;
 }
 
+function json(v: string | undefined): Record<string, unknown> {
+  if (!v) return {};
+  try {
+    const parsed = JSON.parse(v);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    throw new Error("VVS_FAL_EXTRA_INPUT must be a JSON object");
+  }
+}
+
 export function loadConfig(env: Env = process.env): Config {
   const hasClaudeCredentials = !!(env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN || env.ANTHROPIC_PROFILE);
   const llmProvider = oneOf(env.VVS_LLM, ["claude", "template"] as const, hasClaudeCredentials ? "claude" : "template");
@@ -120,12 +137,18 @@ export function loadConfig(env: Env = process.env): Config {
       elevenModel: env.ELEVENLABS_MODEL_ID ?? "eleven_multilingual_v2",
       fliteTempo: num(env.VVS_FLITE_TEMPO, 1.12),
     },
-    broll: {
-      provider: oneOf(env.VVS_BROLL, ["none", "fal"] as const, env.FAL_KEY ? "fal" : "none"),
-      falModel: env.VVS_FAL_I2V_MODEL ?? "fal-ai/kling-video/v3/turbo/standard/image-to-video",
-      maxPerVideo: num(env.VVS_BROLL_MAX_PER_VIDEO, 2),
-      clipSeconds: num(env.VVS_BROLL_SECONDS, 5),
-    },
+    broll: (() => {
+      const preset = oneOf(env.VVS_FAL_PRESET, Object.keys(FAL_PRESETS) as FalPreset[], "kling-v3");
+      return {
+        provider: oneOf(env.VVS_BROLL, ["none", "fal"] as const, env.FAL_KEY ? "fal" : "none"),
+        preset,
+        falModel: env.VVS_FAL_I2V_MODEL ?? FAL_PRESETS[preset].model,
+        pricePerSecond: num(env.VVS_BROLL_PRICE_PER_SECOND, FAL_PRESETS[preset].pricePerSecond),
+        extraInput: json(env.VVS_FAL_EXTRA_INPUT),
+        maxPerVideo: num(env.VVS_BROLL_MAX_PER_VIDEO, 2),
+        clipSeconds: num(env.VVS_BROLL_SECONDS, 5),
+      };
+    })(),
     render: {
       renderer: oneOf(env.VVS_RENDERER, ["ffmpeg", "remotion"] as const, "ffmpeg"),
       browserExecutable: env.VVS_BROWSER_EXECUTABLE || undefined,
@@ -180,6 +203,4 @@ export const PRICES = {
   } as Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }>,
   /** USD per 1,000 characters (approximate; depends on plan). */
   elevenlabsPer1kChars: 0.3,
-  /** USD per second of generated video (approximate fal.ai rate for Kling turbo standard). */
-  falVideoPerSecond: 0.07,
 };
